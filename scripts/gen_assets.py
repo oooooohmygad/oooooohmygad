@@ -161,6 +161,15 @@ def bubble(th: Theme) -> str:
 
 def now_bar(th: Theme, text: str, stamp: str) -> str:
     W, H = 1280, 64
+    # Keep the line inside the bar: budget for the label, the date stamp and padding.
+    limit = 70
+    text = " ".join(text.split())
+    if len(text) > limit:
+        cut = text[: limit - 1]
+        space = cut.rfind(" ")
+        if space > limit - 18:  # snap back to the last word boundary when close
+            cut = cut[:space]
+        text = cut.rstrip(" ,.;:-\u00b7") + "\u2026"
     esc = (
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     )

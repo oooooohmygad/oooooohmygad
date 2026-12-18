@@ -32,8 +32,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          subject=$(gh api repos/oooooohmygad/Polaris/commits/main \
-            --jq '.commit.message | split("\n")[0]' 2>/dev/null || true)
+          # newest non-merge commit subject; merge commits are just PR noise
+          subject=$(gh api "repos/oooooohmygad/Polaris/commits?per_page=20" \
+            --jq '[.[] | select((.parents | length) == 1) | .commit.message | split("\n")[0]][0]' \
+            2>/dev/null || true)
           if [ -z "$subject" ]; then
             text="Building Polaris · learning Swift concurrency · riding a ZEEHO"
           else
