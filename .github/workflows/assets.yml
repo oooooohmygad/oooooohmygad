@@ -1,0 +1,59 @@
+name: Refresh profile assets
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily, off the hour to be polite
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/assets.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-assets
+  cancel-in-progress: true
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve the "now" line from the latest Polaris commit
+        id: now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          subject=$(gh api repos/oooooohmygad/Polaris/commits/main \
+            --jq '.commit.message | split("\n")[0]' 2>/dev/null || true)
+          if [ -z "$subject" ]; then
+            text="Building Polaris · learning Swift concurrency · riding a ZEEHO"
+          else
+            text="Building Polaris — ${subject}"
+          fi
+          printf 'text=%s\n' "$text" >> "$GITHUB_OUTPUT"
+
+      - name: Generate SVGs
+        env:
+          NOW_TEXT: ${{ steps.now.outputs.text }}
+        run: python3 scripts/gen_assets.py
+
+      - name: Commit if the assets changed
+        run: |
+          if git diff --quiet -- assets; then
+            echo "assets already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git commit -m "chore: refresh profile assets [skip ci]"
+          git push
